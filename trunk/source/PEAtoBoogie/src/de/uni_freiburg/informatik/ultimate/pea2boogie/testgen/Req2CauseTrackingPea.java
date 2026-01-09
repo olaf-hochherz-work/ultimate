@@ -27,6 +27,7 @@
 package de.uni_freiburg.informatik.ultimate.pea2boogie.testgen;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -204,10 +205,9 @@ public class Req2CauseTrackingPea implements IReq2Pea {
 		}
 	}
 
-	private List<Phase> transformLocations(final PhaseEventAutomata oldPea, final IReqSymbolTable reqSymbolTable,
-			final Set<String> effectVars, final int effectPhase, final DCPhase[] dcFormula) {
-		final List<Phase> oldPhases = oldPea.getPhases();
-		final List<Phase> newPhases = new ArrayList<>();
+	private List<Phase> transformLocations(final PhaseEventAutomata oldPea, final IReqSymbolTable reqSymbolTable, final Set<String> effectVars, final int effectPhase, final DCPhase[] dcFormula) {
+    final List<Phase> oldPhases = oldPea.getPhases();
+    Phase[] newPhases = new Phase[2*oldPhases.size()];
 		for (int i = 0; i < oldPhases.size(); i++) {
 			final Phase oldPhase = oldPhases.get(i);
 
@@ -221,18 +221,19 @@ public class Req2CauseTrackingPea implements IReq2Pea {
 			// reqSymbolTable.getInputVars(), reqSymbolTable.getConstVars(), activePhaseVars, isEffectLocation(oldPhase,
 			// effectPhase));
 			final CDD upperStateInvar = oldPhase.getStateInvariant();
-			newPhases.set(i, new Phase(oldPhase.getName(), upperStateInvar, oldPhase.getClockInvariant()));
+			newPhases[i]= new Phase(oldPhase.getName(), upperStateInvar, oldPhase.getClockInvariant());
 
 			final CDD trackingStateInvar = mCddTransformer.transformInvariantTracking(oldPhase.getStateInvariant(),
 					trackThoseVars, effectVars, isEffectLocation(oldPhase, effectPhase));
 			final Phase trackingLocation = new Phase(oldPhase.getName() + LOWER_AUTOMATON_SUFFIX, trackingStateInvar,
 					oldPhase.getClockInvariant());
-			newPhases.set(oldPhases.size() + i, trackingLocation);
+			newPhases[oldPhases.size() + i] = trackingLocation;
 			if (oldPhase.isInit()) {
 				trackingLocation.setInit(true);
 			}
 		}
-		return newPhases;
+    final List<Phase> newPhasesList = Arrays.asList(newPhases);
+		return newPhasesList;
 	}
 
 	private static Set<String> getAllToTrackVars(final Phase location, final DCPhase[] dcFormula, final int effectPhase,
@@ -317,7 +318,7 @@ public class Req2CauseTrackingPea implements IReq2Pea {
 		for (int i = 0; i < seem; i++) {
 			for (final Transition trans : newLocations.get(i).getTransitions()) {
 				final int dest = indexList.indexOf(trans.getDest());
-				final Phase sourcePhase = newLocations.get(seem + 1);
+				final Phase sourcePhase = newLocations.get(seem + i);
 				final boolean effectTransition = isEffectTransition(sourcePhase, trans, effectDCPhaseId, effectCdd);
 				// add tracking variables to cdds on the edge
 				CDD guard = mCddTransformer.transformGurad(trans.getGuard(), effectVars, reqSymbolTable.getInputVars(),
@@ -330,7 +331,7 @@ public class Req2CauseTrackingPea implements IReq2Pea {
 						(pbDest == null || !pbDest.isWaiting(effectDCPhaseId))) {
 					guard = guard.and(mCddTransformer.upperToLowerBoundCdd(sourcePhase.getClockInvariant(), true));
 				}
-				sourcePhase.addTransition(newLocations.get(seem + 1), guard, trans.getResets());
+				sourcePhase.addTransition(newLocations.get(seem + dest), guard, trans.getResets());
 
 			}
 		}
@@ -353,10 +354,10 @@ public class Req2CauseTrackingPea implements IReq2Pea {
 				clockGuard = mCddTransformer.upperToLowerBoundCdd(oldClockInvar, false);
 			}
 			if (oldLocations.get(i).getOutgoingTransition(oldLocations.get(0)) != null) {
-				newLocations.get(seem + 1).addTransition(newLocations.get(i), clockGuard, new String[0]);
+				newLocations.get(seem + i).addTransition(newLocations.get(i), clockGuard, new String[0]);
 			}
 			if (oldLocations.get(i).isInit()) {
-				newLocations.get(i).addTransition(newLocations.get(seem + 1), CDD.TRUE,
+				newLocations.get(i).addTransition(newLocations.get(seem + i), CDD.TRUE,
 						clocks.toArray(new String[clocks.size()]));
 			}
 		}
